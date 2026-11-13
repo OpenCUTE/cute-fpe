@@ -232,7 +232,7 @@ fp8cmptreelayers     FP8 comparison-tree depth
 FP4P0AddNum          First-level FP4 adder-tree reduction count
 ```
 
-`rtl/fpe/rtl/defines.sv` imports these macros with:
+For integrated CUTE builds, `rtl/fpe/rtl/defines.sv` imports these macros with:
 
 ```systemverilog
 `include "CuteFpeConfig.svh"
@@ -250,6 +250,14 @@ integrated FPE width; no manual Verilator `-D` parameter override is needed.
 Do not edit `CuteFpeConfig.svh`. It is replaced by the next elaboration. Since
 both widths share the same generated file, build 256-bit and 512-bit simulators
 serially rather than elaborating them concurrently.
+
+Standalone `rtl_cmodel_compare` tests generate a separate
+`build/rtl_<width>/config/CuteFpeStandaloneConfig.svh` from `RTL_BITSIZE` and
+select it with `CUTE_FPE_STANDALONE`. Their default is 512 bits; use
+`RTL_BITSIZE=256` for 256-bit tests. Both simulator builds and default vector
+directories are separated by width, and these tests never modify CUTE's
+`CuteFpeConfig.svh`. The later arithmetic width fixes and FP6 opcodes remain
+enabled in both configurations.
 
 ## 4. Data Types and Storage Conventions
 

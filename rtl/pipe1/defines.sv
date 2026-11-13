@@ -1,14 +1,14 @@
-`define ReduceWidth       512
+// CUTE elaboration supplies the integrated configuration. Standalone tests
+// select a separate generated header so they never overwrite CUTE's header.
+`ifdef CUTE_FPE_STANDALONE
+`include "CuteFpeStandaloneConfig.svh"
+`else
+`include "CuteFpeConfig.svh"
+`endif
+
 `define LANE_NUM         `ReduceWidth / 32
 `define BLOCK_NUM         `LANE_NUM / 2
-`define ResultWidth       32
-`define MinGroupSize      16
-`define MinDataTypeWidth  4
-`define ScaleElementWidth 8
-`define ScaleBusWidth     `ReduceWidth/`MinDataTypeWidth/`MinGroupSize*`ScaleElementWidth
 `define Scale_NUM         `ScaleBusWidth / `ScaleElementWidth
-`define cmptreelayers     4
-`define fp8cmptreelayers  4
 `define fp4GroupSize      `ReduceWidth / 4 / 16
 
 //mxfp8/fp6 group
@@ -16,7 +16,6 @@
 
 `define MXFP86_ZERO_GROUP_NUM   (`LANE_NUM / `MXFP86_ZERO_GROUP_SIZE)
 
-`define FP4P0AddNum       2
 `define FP4P1AddNum       (16 / `FP4P0AddNum)
 
 //opcode

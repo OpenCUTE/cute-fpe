@@ -77,6 +77,7 @@ module rtl_cmodel_compare_tb;
     int stop_on_fail;
     int verbose_pass;
     int dump_wave;
+    int requested_rtl_bitsize;
     int fail_log_fd;
     logic scale_inputs_required;
 
@@ -143,6 +144,13 @@ module rtl_cmodel_compare_tb;
     endfunction
 
     initial begin
+        if ($value$plusargs("RTL_BITSIZE=%d", requested_rtl_bitsize)) begin
+            if (requested_rtl_bitsize != `ReduceWidth) begin
+                $fatal(1, "Requested RTL_BITSIZE=%0d, but simulator was built for %0d bits",
+                       requested_rtl_bitsize, `ReduceWidth);
+            end
+        end
+        $display("CONFIG ReduceWidth=%0d ScaleBusWidth=%0d", `ReduceWidth, `ScaleBusWidth);
         if (!$value$plusargs("VEC_COUNT=%d", vec_count)) begin
             vec_count = 1;
         end

@@ -73,12 +73,30 @@ Run selected dtypes in order and stop on the first mismatch:
 make run-dtypes DTYPES="1 2 3 11 12" VEC_COUNT=1000 SEED=1
 ```
 
-`RTL_BITSIZE` defaults to the `ReduceWidth` value in `../rtl/fpe/rtl/defines.sv`,
-and `CMODE_BITSIZE` defaults to the same value. You can override them explicitly:
+`RTL_BITSIZE` defaults to 512 and accepts 256 or 512. `CMODE_BITSIZE` defaults
+to the selected RTL width. The Makefile generates a standalone configuration
+header and compiles the simulator for that width, so neither command requires
+editing RTL or first elaborating the parent CUTE project:
 
 ```bash
 make run DTYPE=11 VEC_COUNT=10 SEED=1 CMODE_BITSIZE=512 RTL_BITSIZE=512
 make run DTYPE=9  VEC_COUNT=10 SEED=1 CMODE_BITSIZE=256 RTL_BITSIZE=256
+```
+
+The standalone header is
+`build/rtl_<width>/config/CuteFpeStandaloneConfig.svh` and is selected only
+with `CUTE_FPE_STANDALONE`. It does not overwrite or read the integrated
+`../rtl/fpe/rtl/CuteFpeConfig.svh`: normal CUTE elaboration still generates
+that file from `CuteParams`, and integrated builds include it automatically.
+Switching standalone widths selects separate build and vector directories.
+The testbench also rejects a `+RTL_BITSIZE` that does not match the compiled
+RTL instead of silently comparing vectors at the wrong width.
+For a caller that expects the old vector directory layout, pass an explicit
+`RUN_DIR`, for example:
+
+```bash
+make run DTYPE=9 RTL_BITSIZE=256 VEC_COUNT=1000 SEED=1 \
+  RUN_DIR=runs/dtype_9_seed_1_count_1000
 ```
 
 Find the first mismatch in a large random run, then replay only that vector:
@@ -169,7 +187,7 @@ make run-dtypes DTYPES="15 16 17 18" VEC_COUNT=100 SEED=1
 Each run creates:
 
 ```text
-runs/dtype_<dtype>_seed_<seed>_count_<count>/
+runs/rtl_<width>/dtype_<dtype>_seed_<seed>_count_<count>/
 ```
 
 Important files inside that run directory:
@@ -189,12 +207,14 @@ tb_top.fst            waveform only when DUMP_WAVE=1, normally the single failur
 The shared Verilator build lives under:
 
 ```text
-build/verilator_trace_0/
-build/verilator_trace_1/
+build/rtl_<width>/config/
+build/rtl_<width>/verilator_trace_0_detail_0/
+build/rtl_<width>/verilator_trace_1_detail_0/
 ```
 
 So changing `SEED` or `VEC_COUNT` does not rebuild the RTL simulator unless the
-RTL or testbench source changes.
+RTL, generated configuration, or testbench source changes. A 256-bit test
+never reuses a 512-bit simulator.
 
 ## Debug Commands
 

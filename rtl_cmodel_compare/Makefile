@@ -2,6 +2,7 @@ ROOT := ..
 CMODE_DIR := $(ROOT)/cmodel/necessary_source
 RTL_DIR := $(ROOT)/rtl/fpe/rtl
 RTL_SYNC := $(ROOT)/rtl/sync_pipe_to_fpe.py
+STANDALONE_CONFIG_GENERATOR := scripts/generate_standalone_config.py
 
 DTYPE ?= 1
 INT4_DTYPES := 15 16 17 18
@@ -14,8 +15,12 @@ CMODE_DTYPE_MAP_14 := 69
 CMODE_DTYPE_MAP_20 := 50
 CMODE_DTYPE_MAP_21 := 44
 CMODE_DTYPE ?= $(or $(CMODE_DTYPE_MAP_$(DTYPE)),$(DTYPE))
-RTL_BITSIZE_FROM_DEFINES := $(shell awk '$$1=="`define" && $$2=="ReduceWidth" {print $$3; exit}' $(RTL_DIR)/defines.sv 2>/dev/null)
-RTL_BITSIZE ?= $(or $(RTL_BITSIZE_FROM_DEFINES),512)
+RTL_BITSIZE ?= 512
+ifneq ($(RTL_BITSIZE),256)
+ifneq ($(RTL_BITSIZE),512)
+$(error RTL_BITSIZE must be 256 or 512)
+endif
+endif
 CMODE_BITSIZE ?= $(RTL_BITSIZE)
 INT4_K ?= $(shell expr $(RTL_BITSIZE) / 4)
 IS_INT4_DTYPE := $(filter $(INT4_DTYPES),$(DTYPE))
@@ -39,7 +44,7 @@ REGRESS_COUNT ?= 100
 BATCH_COUNT ?= 100000
 DEBUG_DIR ?= mismatch_debug
 
-RUN_DIR ?= runs/dtype_$(DTYPE)_seed_$(SEED)_count_$(VEC_COUNT)
+RUN_DIR ?= runs/rtl_$(RTL_BITSIZE)/dtype_$(DTYPE)_seed_$(SEED)_count_$(VEC_COUNT)
 VECTOR_DIR := $(RUN_DIR)/vectors
 EXISTING_VECTOR_DIR ?= $(VECTOR_DIR)
 CMODE_OUTPUT_DIR := $(RUN_DIR)/cmode_output
@@ -50,7 +55,9 @@ CMODE_REPLAY_SCALE_DIR ?= $(CMODE_SCALE_DIR)
 CMODE_REPLAY_VEC ?= 0
 CMODE_REPLAY_BIN ?= $(RUN_DIR)/all_fmac_replay
 BUILD_DIR := build
-SIM_DIR := $(BUILD_DIR)/verilator_trace_$(TRACE)_detail_$(TRACE_DETAIL)
+CONFIG_DIR := $(BUILD_DIR)/rtl_$(RTL_BITSIZE)/config
+STANDALONE_CONFIG := $(CONFIG_DIR)/CuteFpeStandaloneConfig.svh
+SIM_DIR := $(BUILD_DIR)/rtl_$(RTL_BITSIZE)/verilator_trace_$(TRACE)_detail_$(TRACE_DETAIL)
 SIM_BIN := $(SIM_DIR)/obj_dir/Vrtl_cmodel_compare_tb
 FAIL_LOG := $(RUN_DIR)/fail_log.txt
 WAVE_FILE := $(RUN_DIR)/tb_top.fst
@@ -127,11 +134,16 @@ vectors: $(RUN_DIR)/all_fmac_test
 
 sim: check-tools check-rtl-sync $(SIM_BIN)
 
-$(SIM_BIN): $(SIM_SRCS) Makefile
+$(STANDALONE_CONFIG): $(STANDALONE_CONFIG_GENERATOR)
+	python3 $(STANDALONE_CONFIG_GENERATOR) --rtl-bitsize $(RTL_BITSIZE) --output $@
+
+$(SIM_BIN): $(SIM_SRCS) $(STANDALONE_CONFIG) Makefile
 	@mkdir -p $(SIM_DIR)
 	verilator --binary --main --timing --sv \
 		-Wno-fatal \
 		$(TRACE_FLAGS) \
+		-DCUTE_FPE_STANDALONE \
+		-I$(CONFIG_DIR) \
 		-I$(RTL_DIR) \
 		-Mdir $(SIM_DIR)/obj_dir \
 		--top-module rtl_cmodel_compare_tb \
@@ -139,6 +151,7 @@ $(SIM_BIN): $(SIM_SRCS) Makefile
 
 run: vectors sim
 		$(SIM_BIN) \
+			+RTL_BITSIZE=$(RTL_BITSIZE) \
 			+VEC_COUNT=$(VEC_COUNT) \
 			+VEC_START=$(RTL_VEC_START) \
 			+OPCODE=$(DTYPE) \
@@ -159,6 +172,7 @@ run: vectors sim
 run-existing-vectors: sim
 	@mkdir -p $(RUN_DIR)
 		$(SIM_BIN) \
+			+RTL_BITSIZE=$(RTL_BITSIZE) \
 			+VEC_COUNT=$(VEC_COUNT) \
 			+VEC_START=$(RTL_VEC_START) \
 			+OPCODE=$(DTYPE) \
